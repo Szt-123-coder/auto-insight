@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.autoinsight.insight.mapper.QueryLogMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_query_log (user_id, question, generated_sql, chart_type, row_count, cost_ms, success, error_msg, from_cache)
+        VALUES (#{userId}, #{question}, #{generatedSql}, #{chartType}, #{rowCount}, #{costMs}, #{success}, #{errorMsg}, #{fromCache})
+    </insert>
+
+    <!-- 命中 idx_user_created(user_id, created_at) -->
+    <select id="selectRecentByUser" resultType="com.autoinsight.insight.entity.QueryLog">
+        SELECT id, user_id, question, generated_sql, chart_type, row_count, cost_ms, success, error_msg, from_cache, created_at
+        FROM ai_query_log
+        WHERE user_id = #{userId}
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

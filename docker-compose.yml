@@ -1,0 +1,24 @@
+# 一键启动依赖：MySQL 8（自动执行 sql/ 下的建表和模拟数据脚本）+ Redis Stack（缓存 / 限流 / 向量检索）
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: auto-insight-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./sql:/docker-entrypoint-initdb.d
+      - mysql-data:/var/lib/mysql
+
+  redis:
+    # 普通 redis 镜像不含 RediSearch 模块，向量检索必须用 redis-stack
+    image: redis/redis-stack-server:7.2.0-v13
+    container_name: auto-insight-redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  mysql-data:

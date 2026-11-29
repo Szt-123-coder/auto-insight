@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.autoinsight.dashboard.mapper.DashboardMapper">
+
+    <!--
+      注意：用 sale_date >= start AND sale_date < end 的半开区间，而不是 YEAR(sale_date) = 2026。
+      对索引列使用函数会导致索引失效（全表扫描），这是最常见的慢查询原因之一。
+    -->
+    <select id="salesKpi" resultType="map">
+        SELECT IFNULL(SUM(s.quantity), 0)                                          AS salesQty,
+               ROUND(IFNULL(SUM(s.deal_price * s.quantity), 0) / 10000, 2)          AS salesAmount,
+               ROUND(IFNULL(SUM(CASE WHEN m.energy_type IN ('插混', '纯电') THEN s.quantity END), 0)
+                         * 100 / NULLIF(SUM(s.quantity), 0), 2)                     AS nevRatio
+        FROM fact_vehicle_sales s
+        JOIN dim_vehicle_model m ON m.id = s.model_id
+        WHERE s.sale_date &gt;= #{start} AND s.sale_date &lt; #{end}
+    </select>
+
+    <!-- 子查询先取最大快照日期，再走唯一索引 uk_date_dealer_model 的最左前缀 -->
+    <select id="latestStockQty" resultType="long">
+        SELECT IFNULL(SUM(stock_qty), 0)
+        FROM fact_inventory_snapshot
+        WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM fact_inventory_snapshot)
+    </select>
+
+    <select id="serviceOrderCount" resultType="long">
+        SELECT COUNT(*)
+        FROM fact_service_order
+        WHERE created_date &gt;= #{start} AND created_date &lt; #{end}
+          AND service_type &lt;&gt; '保养'
+    </select>
+
+    <select id="monthlyTrend" resultType="map">
+        SELECT DATE_FORMAT(sale_date, '%Y-%m')                 AS month,
+               SUM(quantity)                                   AS salesQty,
+               ROUND(SUM(deal_price * quantity) / 10000, 2)    AS salesAmount
+        FROM fact_vehicle_sales
+        WHERE sale_date &gt;= #{start} AND sale_date &lt; #{end}
+        GROUP BY month
+        ORDER BY month
+    </select>
+
+    <select id="regionShare" resultType="map">
+        SELECT d.region AS region, SUM(s.quantity) AS salesQty
+        FROM fact_vehicle_sales s
+        JOIN dim_dealer d ON d.id = s.dealer_id
+        WHERE s.sale_date &gt;= #{start} AND s.sale_date &lt; #{end}
+        GROUP BY d.region
+        ORDER BY salesQty DESC
+    </select>
+
+    <select id="energyMix" resultType="map">
+        SELECT DATE_FORMAT(s.sale_date, '%Y-%m') AS month,
+               SUM(CASE WHEN m.energy_type = '燃油' THEN s.quantity ELSE 0 END) AS fuel,
+               SUM(CASE WHEN m.energy_type = '插混' THEN s.quantity ELSE 0 END) AS phev,
+               SUM(CASE WHEN m.energy_type = '纯电' THEN s.quantity ELSE 0 END) AS bev
+        FROM fact_vehicle_sales s
+        JOIN dim_vehicle_model m ON m.id = s.model_id
+        WHERE s.sale_date &gt;= #{start} AND s.sale_date &lt; #{end}
+        GROUP BY month
+        ORDER BY month
+    </select>
+
+    <select id="inventoryByRegion" resultType="map">
+        SELECT d.region                    AS region,
+               SUM(i.stock_qty)            AS stockQty,
+               ROUND(AVG(i.stock_age_days)) AS avgStockAge
+        FROM fact_inventory_snapshot i
+        JOIN dim_dealer d ON d.id = i.dealer_id
+        WHERE i.snapshot_date = (SELECT MAX(snapshot_date) FROM fact_inventory_snapshot)
+        GROUP BY d.region
+        ORDER BY stockQty DESC
+    </select>
+
+    <select id="topFaultCodes" resultType="map">
+        SELECT fault_code AS faultCode, fault_category AS category, COUNT(*) AS cnt
+        FROM fact_service_order
+        WHERE created_date &gt;= #{start} AND created_date &lt; #{end}
+          AND fault_code IS NOT NULL
+        GROUP BY fault_code, fault_category
+        ORDER BY cnt DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

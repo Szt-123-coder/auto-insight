@@ -1,0 +1,66 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: auto-insight
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:3306/auto_insight?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:root123}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3s
+  mvc:
+    async:
+      request-timeout: 180s     # SSE 流式回答可能较长
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+  ai:
+    openai:
+      # 对话模型：任意 OpenAI 协议兼容服务（默认 DeepSeek）
+      api-key: ${AI_API_KEY:sk-replace-me}
+      base-url: ${AI_BASE_URL:https://api.deepseek.com}
+      chat:
+        options:
+          model: ${AI_MODEL:deepseek-chat}
+          temperature: 0.7
+      # 向量模型：DeepSeek 不提供 embedding，默认走通义千问（DashScope 兼容模式）
+      embedding:
+        api-key: ${EMBEDDING_API_KEY:sk-replace-me}
+        base-url: ${EMBEDDING_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode}
+        options:
+          model: ${EMBEDDING_MODEL:text-embedding-v3}
+          dimensions: 1024
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+# 业务配置
+app:
+  chat:
+    history-window: 20          # 多轮对话携带的历史消息条数
+    rate-limit-per-minute: 20   # 每用户每分钟最多提问次数
+  insight:
+    max-rows: 500               # AI 生成 SQL 的最大返回行数
+    query-timeout-seconds: 5    # 查询超时，防止慢 SQL 拖垮数据库
+    cache-ttl-minutes: 10       # 相同问题的结果缓存时间
+    allowed-tables: dim_vehicle_model,dim_dealer,fact_vehicle_sales,fact_inventory_snapshot,fact_service_order
+  knowledge:
+    index-name: kb-index        # Redis 向量索引名
+    prefix: "kb:chunk:"         # 切片 key 前缀
+    top-k: 4                    # 检索返回的切片数
+    similarity-threshold: 0.45  # 相似度阈值，低于该值视为无关
+
+logging:
+  level:
+    com.autoinsight: debug

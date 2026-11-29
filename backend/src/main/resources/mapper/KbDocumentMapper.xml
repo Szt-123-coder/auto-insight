@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.autoinsight.knowledge.mapper.KbDocumentMapper">
+
+    <sql id="columns">id, title, file_name, file_size, chunk_count, status, error_msg, created_by, created_at, updated_at</sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO kb_document (title, file_name, file_size, status, created_by)
+        VALUES (#{title}, #{fileName}, #{fileSize}, #{status}, #{createdBy})
+    </insert>
+
+    <select id="selectById" resultType="com.autoinsight.knowledge.entity.KbDocument">
+        SELECT <include refid="columns"/> FROM kb_document WHERE id = #{id}
+    </select>
+
+    <select id="selectAll" resultType="com.autoinsight.knowledge.entity.KbDocument">
+        SELECT <include refid="columns"/> FROM kb_document ORDER BY id DESC
+    </select>
+
+    <update id="updateStatus">
+        UPDATE kb_document
+        <set>
+            status = #{status},
+            <if test="chunkCount != null">chunk_count = #{chunkCount},</if>
+            error_msg = #{errorMsg}
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM kb_document WHERE id = #{id}
+    </delete>
+</mapper>
